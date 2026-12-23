@@ -1317,7 +1317,8 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    // HiDesk: no account/API server yet, and never fall back to RustDesk's.
+    "".to_owned()
 }
 
 #[inline]
@@ -1363,10 +1364,9 @@ pub fn get_webrtc_enabled() -> bool {
 
 pub fn get_local_option(key: &str) -> String {
     let v = LocalConfig::get_option(key);
-    if key == keys::OPTION_ENABLE_UDP_PUNCH
-        || key == keys::OPTION_ENABLE_IPV6_PUNCH
-        || key == keys::OPTION_ENABLE_WEBRTC
-    {
+    // HiDesk relies on direct connections, so UDP and IPv6 hole punching stay on by default even
+    // though the rendezvous server is not RustDesk's. WebRTC keeps upstream's default.
+    if key == keys::OPTION_ENABLE_WEBRTC {
         if v.is_empty() {
             if !is_public(&Config::get_rendezvous_server()) {
                 return "N".to_owned();
