@@ -171,6 +171,10 @@ const String kOptionPeerSorting = "peer-sorting";
 const String kOptionPeerTabIndex = "peer-tab-index";
 const String kOptionPeerTabOrder = "peer-tab-order";
 const String kOptionPeerTabVisible = "peer-tab-visible";
+// Keep in sync with OPTION_HIDESK_SIGNED_IN in src/common.rs.
+const String kOptionHideskSignedIn = "hidesk-signed-in";
+const String kHideskTermsUrl = "https://hidesk.com.cn/terms";
+const String kHideskPrivacyUrl = "https://hidesk.com.cn/privacy";
 const String kOptionPeerCardUiType = "peer-card-ui-type";
 const String kOptionCurrentAbName = "current-ab-name";
 const String kOptionEnableConfirmClosingTabs = "enable-confirm-closing-tabs";

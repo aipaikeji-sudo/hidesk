@@ -632,7 +632,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Update client clipboard", "更新客戶端的剪貼簿"),
         ("Untagged", "無標籤"),
         ("new-version-of-{}-tip", "有新版本的 {} 可用"),
-        ("Accessible devices", "可存取的裝置"),
+        ("Accessible devices", "我的裝置"),
         ("upgrade_remote_rustdesk_client_to_{}_tip", "請將遠端 RustDesk 客戶端升級到 {} 或更新版本！"),
         ("d3d_render_tip", "當啟用 D3D 渲染時，某些機器可能會無法顯示遠端畫面。"),
         ("Use D3D rendering", "使用 D3D 渲染"),
@@ -834,5 +834,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Enable Unicode input", "啟用 Unicode 輸入"),
         ("unicode-input-tip", "擷取 KeePassXC 自動輸入等工具傳送的 Unicode 文字。需要使用輸入來源 1。"),
         ("Remote terminal access requires an active desktop session", "若要存取遠端終端機，必須有作用中的桌面工作階段"),
+        ("hidesk_email", "電子郵件"),
+        ("hidesk_agree_to", "我已閱讀並同意"),
+        ("hidesk_terms", "使用條款"),
+        ("hidesk_privacy", "隱私權政策"),
+        ("hidesk_send_code", "取得驗證碼"),
+        ("hidesk_email_invalid", "請輸入正確的電子郵件地址"),
+        ("hidesk_agree_required", "請先閱讀並勾選同意使用條款和隱私權政策"),
     ].iter().cloned().collect();
 }

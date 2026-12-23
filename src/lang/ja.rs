@@ -632,7 +632,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Update client clipboard", "クライアントのクリップボードを更新"),
         ("Untagged", "タグ付けなし"),
         ("new-version-of-{}-tip", "{} の新しいバージョンが利用可能です"),
-        ("Accessible devices", "アクセス可能なデバイス"),
+        ("Accessible devices", "マイデバイス"),
         ("upgrade_remote_rustdesk_client_to_{}_tip", "リモート側の RustDesk クライアントをバージョン {} 以上にアップグレードしてください！"),
         ("d3d_render_tip", "D3D レンダリングを有効化すると、一部の環境ではリモートコントロール画面が黒くなる場合があります。"),
         ("Use D3D rendering", "D3D レンダリングを使用する"),
@@ -834,5 +834,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Enable Unicode input", "Unicode 入力を有効にする"),
         ("unicode-input-tip", "KeePassXC Auto-Type などのツールが送信する Unicode テキストを取り込みます。入力ソース 1 が必要です。"),
         ("Remote terminal access requires an active desktop session", "ターミナルへのリモートアクセスには、アクティブなデスクトップセッションが必要です"),
+        ("hidesk_email", "メールアドレス"),
+        ("hidesk_agree_to", "次の内容に同意します："),
+        ("hidesk_terms", "利用規約"),
+        ("hidesk_privacy", "プライバシーポリシー"),
+        ("hidesk_send_code", "認証コードを送信"),
+        ("hidesk_email_invalid", "正しいメールアドレスを入力してください"),
+        ("hidesk_agree_required", "利用規約とプライバシーポリシーに同意してください"),
     ].iter().cloned().collect();
 }

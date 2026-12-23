@@ -17,6 +17,9 @@ use serde_json::{json, Value};
 
 const UPLOAD_SYSINFO_TIMEOUT: Duration = Duration::from_secs(120);
 const TIME_CONN: Duration = Duration::from_secs(3);
+/// "Last online" on the website only needs minutes of precision, and every request costs money.
+#[cfg(any(not(target_os = "ios"), test))]
+const HIDESK_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(300);
 
 #[cfg(any(not(target_os = "ios"), test))]
 fn idle_heartbeat_interval() -> Duration {
@@ -29,8 +32,13 @@ fn idle_heartbeat_interval() -> Duration {
 
 #[cfg(any(not(target_os = "ios"), test))]
 fn idle_heartbeat_due(url: &str, last_sent: Option<&(String, Instant)>) -> bool {
+    let interval = if crate::is_hidesk_api(url) {
+        HIDESK_HEARTBEAT_INTERVAL
+    } else {
+        idle_heartbeat_interval()
+    };
     last_sent.map_or(true, |(last_url, at)| {
-        last_url != url || at.elapsed() >= idle_heartbeat_interval()
+        last_url != url || at.elapsed() >= interval
     })
 }
 
@@ -119,7 +127,13 @@ async fn start_hbbs_sync_async() {
                 if config::option2bool("stop-service", &Config::get_option("stop-service")) {
                     continue;
                 }
-                let conns = Connection::alive_conns();
+                let hidesk = crate::is_hidesk_api(&url);
+                // HiDesk's account server is not told about ongoing connections.
+                let conns = if hidesk {
+                    Vec::new()
+                } else {
+                    Connection::alive_conns()
+                };
                 if info_uploaded.uploaded && (url != info_uploaded.url || id != info_uploaded.id) {
                     info_uploaded.uploaded = false;
                     *PRO.lock().unwrap() = false;
@@ -188,6 +202,16 @@ async fn start_hbbs_sync_async() {
                     if !note.is_empty() {
                         v[keys::OPTION_PRESET_NOTE] = json!(note);
                     }
+                    if hidesk {
+                        // Only what the "my devices" list shows.
+                        v = json!({
+                            "id": v["id"],
+                            "uuid": v["uuid"],
+                            "version": v["version"],
+                            "os": v["os"],
+                            "hostname": v["hostname"],
+                        });
+                    }
                     let v = v.to_string();
                     let mut hash = "".to_owned();
                     if crate::is_public(&url) {
@@ -229,7 +253,7 @@ async fn start_hbbs_sync_async() {
                                     config::Status::set("sysinfo_ver", sysinfo_ver.clone());
                                 }
                                 *PRO.lock().unwrap() = true;
-                            } else if x == "ID_NOT_FOUND" {
+                            } else if x == "ID_NOT_FOUND" && !hidesk {
                                 info_uploaded.last_uploaded = None; // next heartbeat will upload sysinfo again
                             } else {
                                 info_uploaded.last_uploaded = Some(Instant::now());
@@ -269,7 +293,8 @@ async fn start_hbbs_sync_async() {
                                     SENDER.lock().unwrap().send(conns).ok();
                                 }
                         }
-                        if let Some(strategy) = rsp.remove("strategy") {
+                        // HiDesk's website must never be able to change settings on a device.
+                        if let Some(strategy) = rsp.remove("strategy").filter(|_| !hidesk) {
                             if let Ok(strategy) = serde_json::from_value::<StrategyOptions>(strategy) {
                                 #[cfg(all(target_os = "linux", feature = "drm"))]
                                 let drm_capture_was_on = crate::platform::linux::drm_capture_enabled();
@@ -304,6 +329,9 @@ fn heartbeat_url() -> String {
         Config::get_option("custom-rendezvous-server"),
     );
     if url.is_empty() || crate::is_public(&url) {
+        return "".to_owned();
+    }
+    if crate::is_hidesk_api(&url) && Config::get_option(crate::OPTION_HIDESK_SIGNED_IN) != "Y" {
         return "".to_owned();
     }
     format!("{}/api/heartbeat", url)
@@ -415,7 +443,10 @@ pub fn is_pro() -> bool {
 pub fn register_switch_grant(switch_uuid: String) {
     tokio::spawn(async move {
         let api_server = crate::ui_interface::get_api_server();
-        if api_server.is_empty() || crate::is_public(&api_server) {
+        if api_server.is_empty()
+            || crate::is_public(&api_server)
+            || crate::is_hidesk_api(&api_server)
+        {
             return;
         }
         use hbb_common::sodiumoxide::crypto::{hash::sha256, sign};
@@ -555,6 +586,16 @@ mod heartbeat_tests {
             "https://b.example/api/heartbeat",
             Some(&last_sent)
         ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn hidesk_heartbeat_is_sent_every_five_minutes() {
+        let url = "https://hidesk.com.cn/api/heartbeat";
+        let last_sent = (url.to_owned(), Instant::now());
+        tokio::time::advance(std::time::Duration::from_secs(299)).await;
+        assert!(!idle_heartbeat_due(url, Some(&last_sent)));
+        tokio::time::advance(std::time::Duration::from_secs(1)).await;
+        assert!(idle_heartbeat_due(url, Some(&last_sent)));
     }
 
     #[test]

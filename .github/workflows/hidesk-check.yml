@@ -1,0 +1,87 @@
+# Fast checks on Linux: Mac runners are scarce, so find compile errors here first.
+name: HiDesk check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hidesk-account]
+    paths-ignore: ["**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hidesk-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-bridge:
+    uses: ./.github/workflows/bridge.yml
+
+  dart:
+    runs-on: ubuntu-24.04
+    needs: [generate-bridge]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: "stable"
+          flutter-version: "3.44.9"
+      - run: bash .github/patches/apply_flutter_3.44_source_patches.sh
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact-flutter-3.44
+          path: ./
+      - working-directory: flutter
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib > /tmp/analyze.txt 2>&1 || true
+          tail -n 3 /tmp/analyze.txt
+          # Only errors block: upstream has many infos and warnings.
+          ! grep -E '^ *error ' /tmp/analyze.txt
+
+  rust:
+    runs-on: ubuntu-24.04
+    needs: [generate-bridge]
+    steps:
+      - uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false
+          swap-storage: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - name: Install prerequisites
+        run: |
+          sudo apt-get -y update
+          sudo apt-get install -y clang cmake curl gcc git g++ libasound2-dev libunwind-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgtk-3-dev libpam0g-dev \
+            libpulse-dev libva-dev libvdpau-dev libxcb-randr0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxdo-dev libxfixes-dev nasm wget
+      - uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
+        with:
+          path: .vcpkg-bincache
+          key: vcpkg-linux-${{ hashFiles('vcpkg.json', 'res/vcpkg/**') }}
+      - run: mkdir -p .vcpkg-bincache
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11
+        with:
+          vcpkgDirectory: /opt/artifacts/vcpkg
+          vcpkgGitCommitId: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
+          doNotCache: true
+      - name: Install vcpkg dependencies
+        env:
+          VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-bincache,readwrite
+        run: $VCPKG_ROOT/vcpkg install --x-install-root="$VCPKG_ROOT/installed"
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bridge-artifact-flutter-3.44
+          path: ./
+      - name: Test the account API rules
+        run: cargo test --locked --lib --features flutter -- hidesk heartbeat_tests strategy_tests tcp_proxy

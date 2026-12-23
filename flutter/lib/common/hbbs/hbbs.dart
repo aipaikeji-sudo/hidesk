@@ -82,6 +82,8 @@ class PeerPayload {
   String user_name = '';
   String? device_group_name;
   String note = '';
+  // HiDesk: the name the user gave this device on the website.
+  String alias = '';
 
   PeerPayload.fromJson(Map<String, dynamic> json)
       : id = json['id'] ?? '',
@@ -90,7 +92,8 @@ class PeerPayload {
         user = json['user'] ?? '',
         user_name = json['user_name'] ?? '',
         device_group_name = json['device_group_name'] ?? '',
-        note = json['note'] ?? '';
+        note = json['note'] ?? '',
+        alias = json['alias'] ?? '';
 
   static Peer toPeer(PeerPayload p) {
     return Peer.fromJson({
@@ -101,6 +104,7 @@ class PeerPayload {
       "hostname": p.info['device_name'],
       "device_group_name": p.device_group_name,
       "note": p.note,
+      "alias": p.alias,
     });
   }
 
@@ -140,6 +144,7 @@ class LoginRequest {
   String? verificationCode;
   String? tfaCode;
   String? secret;
+  bool? agreedTerms;
 
   LoginRequest(
       {this.username,
@@ -150,7 +155,8 @@ class LoginRequest {
       this.type,
       this.verificationCode,
       this.tfaCode,
-      this.secret});
+      this.secret,
+      this.agreedTerms});
 
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
@@ -165,6 +171,7 @@ class LoginRequest {
     }
     if (tfaCode != null) data['tfaCode'] = tfaCode;
     if (secret != null) data['secret'] = secret;
+    if (agreedTerms != null) data['agreedTerms'] = agreedTerms;
 
     Map<String, dynamic> deviceInfo = {};
     try {

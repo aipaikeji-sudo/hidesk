@@ -8,6 +8,7 @@ import 'package:flutter_hbb/models/ab_model.dart';
 import 'package:get/get.dart';
 
 import '../common.dart';
+import '../consts.dart';
 import '../utils/http_service.dart' as http;
 import 'model.dart';
 import 'platform_model.dart';
@@ -135,7 +136,18 @@ class UserModel {
     }
   }
 
+  // Tells the background service whether it may report this device to the account server.
+  static Future<void> _setSignedIn(bool signedIn) async {
+    try {
+      await bind.mainSetOption(
+          key: kOptionHideskSignedIn, value: signedIn ? 'Y' : '');
+    } catch (e) {
+      debugPrint('Failed to update $kOptionHideskSignedIn: $e');
+    }
+  }
+
   Future<void> reset({bool resetOther = false}) async {
+    await _setSignedIn(false);
     await bind.mainSetLocalOption(key: 'access_token', value: '');
     await bind.mainSetLocalOption(key: 'user_info', value: '');
     if (resetOther) {
@@ -152,6 +164,7 @@ class UserModel {
     displayName.value = user.displayName;
     avatar.value = user.avatar;
     isAdmin.value = user.isAdmin;
+    _setSignedIn(true);
     bind.mainSetLocalOption(key: 'user_info', value: jsonEncode(user));
     if (isWeb) {
       // ugly here, tmp solution
@@ -240,6 +253,8 @@ class UserModel {
   static Future<List<dynamic>> queryOidcLoginOptions() async {
     final url = await bind.mainGetApiServer();
     if (url.trim().isEmpty) return [];
+    // HiDesk accounts only use an emailed code.
+    if (Uri.tryParse(url)?.host == 'hidesk.com.cn') return [];
     final resp = await http.get(Uri.parse('$url/api/login-options'));
     const successStatusCodeStart = 200;
     const successStatusCodeEnd = 300;

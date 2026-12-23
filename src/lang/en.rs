@@ -296,5 +296,13 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("wayland-drm-tip", "For unattended access on Wayland, try DRM screen capture, or use X11 if it does not work."),
         ("login-wayland-drm-tip", "To access the Wayland login screen, try DRM screen capture or switch it to X11."),
         ("unicode-input-tip", "Capture Unicode text sent by tools such as KeePassXC Auto-Type. Requires input source 1."),
+        ("Accessible devices", "My devices"),
+        ("hidesk_email", "Email"),
+        ("hidesk_agree_to", "I have read and agree to the"),
+        ("hidesk_terms", "Terms of Use"),
+        ("hidesk_privacy", "Privacy Policy"),
+        ("hidesk_send_code", "Send code"),
+        ("hidesk_email_invalid", "Enter a valid email address"),
+        ("hidesk_agree_required", "Please agree to the Terms of Use and Privacy Policy first"),
     ].iter().cloned().collect();
 }

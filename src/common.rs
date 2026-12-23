@@ -1317,8 +1317,26 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    // HiDesk: no account/API server yet, and never fall back to RustDesk's.
-    "".to_owned()
+    // HiDesk: accounts live on our own site, never on RustDesk's.
+    HIDESK_API_SERVER.to_owned()
+}
+
+/// HiDesk's own account server. The protocol is described in docs/HIDESK-API.md.
+pub const HIDESK_API_SERVER: &str = "https://hidesk.com.cn";
+
+/// Set to "Y" while an account is signed in on this device. Devices without an account
+/// must not send anything to the account server.
+pub const OPTION_HIDESK_SIGNED_IN: &str = "hidesk-signed-in";
+
+/// Whether `url` belongs to HiDesk's account server, as opposed to a self-hosted one that the
+/// user configured. HiDesk's server gets no connection records and may not change settings.
+pub fn is_hidesk_api(url: &str) -> bool {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(|host| host.to_ascii_lowercase()))
+        .map_or(false, |host| {
+            host == "hidesk.com.cn" || host == "www.hidesk.com.cn"
+        })
 }
 
 #[inline]
@@ -1381,7 +1399,8 @@ pub fn get_local_option(key: &str) -> String {
 
 pub fn get_audit_server(api: String, custom: String, typ: String) -> String {
     let url = get_api_server(api, custom);
-    if url.is_empty() || is_public(&url) {
+    // HiDesk does not record who connected to whom, or which files were sent.
+    if url.is_empty() || is_public(&url) || is_hidesk_api(&url) {
         return "".to_owned();
     }
     format!("{}/api/audit/{}", url, typ)
@@ -1405,7 +1424,8 @@ fn can_fallback_to_raw_tcp(url: &str) -> bool {
 
 #[inline]
 fn should_use_tcp_proxy_for_api_url(url: &str, api_url: &str) -> bool {
-    if api_url.is_empty() || is_public(api_url) {
+    // The rendezvous server cannot forward requests to HiDesk's account server.
+    if api_url.is_empty() || is_public(api_url) || is_hidesk_api(api_url) {
         return false;
     }
 
@@ -3616,6 +3636,19 @@ mod tests {
                 assert!(rx.await.unwrap(), "replied to {case}, required={required}");
             }
         }
+    }
+
+    #[test]
+    fn hidesk_api_is_our_own_host_only() {
+        assert!(is_hidesk_api(HIDESK_API_SERVER));
+        assert!(is_hidesk_api("https://hidesk.com.cn/api/heartbeat"));
+        assert!(!is_hidesk_api("https://hidesk.com.cn.example.com"));
+        assert!(!is_hidesk_api("https://example.com/hidesk.com.cn"));
+        assert!(!is_hidesk_api(""));
+        assert_eq!(
+            get_audit_server(HIDESK_API_SERVER.to_owned(), "".to_owned(), "conn".to_owned()),
+            ""
+        );
     }
 
     #[test]

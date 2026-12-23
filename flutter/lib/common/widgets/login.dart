@@ -629,22 +629,34 @@ class LoginWidgetOP extends StatelessWidget {
   }
 }
 
-class LoginWidgetUserPass extends StatelessWidget {
+Widget _policyLink(String label, String url) => InkWell(
+      onTap: () =>
+          launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+      child: Text(
+        translate(label),
+        style: const TextStyle(decoration: TextDecoration.underline),
+      ).marginSymmetric(horizontal: 4),
+    );
+
+/// Sign-in with an emailed code: HiDesk accounts have no password.
+class LoginWidgetEmail extends StatelessWidget {
   final TextEditingController username;
-  final TextEditingController pass;
   final String? usernameMsg;
-  final String? passMsg;
+  final String? errorMsg;
+  final bool agreed;
+  final Function(bool) onAgreedChanged;
   final bool isInProgress;
   final RxString curOP;
   final Function() onLogin;
   final FocusNode? userFocusNode;
-  const LoginWidgetUserPass({
+  const LoginWidgetEmail({
     Key? key,
     this.userFocusNode,
     required this.username,
-    required this.pass,
     required this.usernameMsg,
-    required this.passMsg,
+    required this.errorMsg,
+    required this.agreed,
+    required this.onAgreedChanged,
     required this.isInProgress,
     required this.curOP,
     required this.onLogin,
@@ -659,17 +671,37 @@ class LoginWidgetUserPass extends StatelessWidget {
           children: [
             const SizedBox(height: 8.0),
             DialogTextField(
-                title: translate(DialogTextField.kUsernameTitle),
+                title: translate('hidesk_email'),
                 controller: username,
                 focusNode: userFocusNode,
-                prefixIcon: DialogTextField.kUsernameIcon,
+                prefixIcon: const Icon(Icons.email_outlined),
                 errorText: usernameMsg),
-            PasswordWidget(
-              controller: pass,
-              autoFocus: false,
-              reRequestFocus: true,
-              errorText: passMsg,
-            ),
+            const SizedBox(height: 8.0),
+            Row(children: [
+              Checkbox(
+                value: agreed,
+                onChanged: (v) => onAgreedChanged(v ?? false),
+              ),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(translate('hidesk_agree_to')),
+                    _policyLink('hidesk_terms', kHideskTermsUrl),
+                    _policyLink('hidesk_privacy', kHideskPrivacyUrl),
+                  ],
+                ),
+              ),
+            ]),
+            if (errorMsg != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4.0),
+                child: SelectableText(
+                  errorMsg!,
+                  style: TextStyle(
+                      fontSize: 13, color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             // NOT use Offstage to wrap LinearProgressIndicator
             if (isInProgress) const LinearProgressIndicator(),
             const SizedBox(height: 12.0),
@@ -681,7 +713,7 @@ class LoginWidgetUserPass extends StatelessWidget {
                 width: 200,
                 child: Obx(() => ElevatedButton(
                       child: Text(
-                        translate('Login'),
+                        translate('hidesk_send_code'),
                         style: TextStyle(fontSize: 16),
                       ),
                       onPressed: curOP.value.isEmpty && !isInProgress
@@ -725,7 +757,7 @@ Future<bool?> _openLoginDialog() async {
       bind.mainGetBuildinOption(key: kOptionHideAccountPasswordLogin) == 'Y';
   var username =
       TextEditingController(text: UserModel.getLocalUserInfo()?['name'] ?? '');
-  var password = TextEditingController();
+  var agreed = false;
   final userFocusNode = FocusNode();
   if (!hideAccountPasswordLogin) {
     userFocusNode.requestFocus();
@@ -733,7 +765,7 @@ Future<bool?> _openLoginDialog() async {
   }
 
   String? usernameMsg;
-  String? passwordMsg;
+  String? errorMsg;
   var isInProgress = false;
   final oidcAuth = _OidcAuthController();
   final curOP = oidcAuth.curOP;
@@ -762,12 +794,6 @@ Future<bool?> _openLoginDialog() async {
     username.addListener(() {
       if (usernameMsg != null) {
         setState(() => usernameMsg = null);
-      }
-    });
-
-    password.addListener(() {
-      if (passwordMsg != null) {
-        setState(() => passwordMsg = null);
       }
     });
 
@@ -801,7 +827,7 @@ Future<bool?> _openLoginDialog() async {
           } else if (resp.tfa_type == HttpType.kAuthResTypeTfaCheck) {
             isEmailVerification = false;
           } else {
-            passwordMsg = "Failed, bad tfa type from server";
+            errorMsg = "Failed, bad tfa type from server";
           }
           if (isEmailVerification != null) {
             if (isMobile) {
@@ -824,7 +850,7 @@ Future<bool?> _openLoginDialog() async {
           }
           break;
         default:
-          passwordMsg = "Failed, bad response from server";
+          errorMsg = "Failed, bad response from server";
           break;
       }
     }
@@ -834,29 +860,31 @@ Future<bool?> _openLoginDialog() async {
         return;
       }
       // validate
-      if (username.text.isEmpty) {
-        setState(() => usernameMsg = translate('Username missed'));
+      final email = username.text.trim().toLowerCase();
+      if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+        setState(() => usernameMsg = translate('hidesk_email_invalid'));
         return;
       }
-      if (password.text.isEmpty) {
-        setState(() => passwordMsg = translate('Password missed'));
+      if (!agreed) {
+        setState(() => errorMsg = translate('hidesk_agree_required'));
         return;
       }
+      errorMsg = null;
       curOP.value = 'rustdesk';
       setState(() => isInProgress = true);
       try {
         final resp = await gFFI.userModel.login(LoginRequest(
-            username: username.text,
-            password: password.text,
+            username: email,
+            agreedTerms: agreed,
             id: await bind.mainGetMyId(),
             uuid: await bind.mainGetUuid(),
             autoLogin: true,
             type: HttpType.kAuthReqTypeAccount));
         await handleLoginResponse(resp, true, close);
       } on RequestException catch (err) {
-        passwordMsg = translate(err.cause);
+        errorMsg = translate(err.cause);
       } catch (err) {
-        passwordMsg = "Unknown Error: $err";
+        errorMsg = "Unknown Error: $err";
       }
       curOP.value = '';
       setState(() => isInProgress = false);
@@ -991,11 +1019,15 @@ Future<bool?> _openLoginDialog() async {
             height: 8.0,
           ),
           if (!hideAccountPasswordLogin)
-            LoginWidgetUserPass(
+            LoginWidgetEmail(
               username: username,
-              pass: password,
               usernameMsg: usernameMsg,
-              passMsg: passwordMsg,
+              errorMsg: errorMsg,
+              agreed: agreed,
+              onAgreedChanged: (v) => setState(() {
+                agreed = v;
+                errorMsg = null;
+              }),
               isInProgress: isInProgress,
               curOP: curOP,
               onLogin: onLogin,
