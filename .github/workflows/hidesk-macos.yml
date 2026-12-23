@@ -29,7 +29,7 @@ jobs:
     uses: ./.github/workflows/bridge.yml
 
   build-macos:
-    name: ${{ matrix.job.arch }}
+    name: ${{ matrix.job.arch }} (${{ matrix.job.os }})
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
     timeout-minutes: 240
@@ -37,8 +37,10 @@ jobs:
       fail-fast: false
       matrix:
         job:
+          # Two images, because GitHub cancels a job that gets no Mac within about 15 minutes.
+          # The Intel build (macos-26-intel, x64-osx, no extra args) is paused until it is needed.
+          - { target: aarch64-apple-darwin, os: macos-15, extra-build-args: "--screencapturekit", arch: aarch64, vcpkg-triplet: arm64-osx }
           - { target: aarch64-apple-darwin, os: macos-26, extra-build-args: "--screencapturekit", arch: aarch64, vcpkg-triplet: arm64-osx }
-          - { target: x86_64-apple-darwin, os: macos-26-intel, extra-build-args: "", arch: x86_64, vcpkg-triplet: x64-osx }
     steps:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -128,7 +130,7 @@ jobs:
         uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
         with:
           path: .vcpkg-bincache
-          key: vcpkg-${{ matrix.job.target }}-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json', 'res/vcpkg/**') }}
+          key: vcpkg-${{ matrix.job.os }}-${{ matrix.job.target }}-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json', 'res/vcpkg/**') }}
 
       - name: Create vcpkg cache directory
         run: mkdir -p .vcpkg-bincache
@@ -198,6 +200,6 @@ jobs:
       - name: Upload dmg
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: HiDesk-macos-${{ matrix.job.arch }}
+          name: HiDesk-macos-${{ matrix.job.arch }}-${{ matrix.job.os }}
           path: HiDesk-*.dmg
           if-no-files-found: error
