@@ -51,9 +51,22 @@ BREW=/opt/homebrew/bin/brew
 
 say "2/7 补装缺少的小工具"
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+install_tool() {
+  local try
+  for try in 1 2 3; do
+    if "$BREW" list --formula "$1" >/dev/null 2>&1; then echo "已有 $1"; return 0; fi
+    "$BREW" install "$1" && return 0
+    # Homebrew 更新证书组件时偶尔会关联冲突，重新关联后再试。
+    echo "安装 $1 没有成功，修复关联后重试（第 $try 次）"
+    "$BREW" unlink ca-certificates || true
+    "$BREW" link --overwrite ca-certificates || true
+  done
+  "$BREW" list --formula "$1" >/dev/null 2>&1 || die "Homebrew 装不上 $1。"
+}
 for f in llvm pkgconf cmake ninja nasm autoconf automake libtool gnu-sed cocoapods; do
-  if "$BREW" list --formula "$f" >/dev/null 2>&1; then echo "已有 $f"; else "$BREW" install "$f"; fi
+  install_tool "$f"
 done
+/opt/homebrew/bin/pod --version || die "CocoaPods 还不能用。"
 GSED="$("$BREW" --prefix gnu-sed)/libexec/gnubin"
 
 # 全部使用独立目录，不影响电脑上已有的 Rust、Flutter 设置。
