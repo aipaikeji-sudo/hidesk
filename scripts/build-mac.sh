@@ -1,0 +1,126 @@
+#!/bin/bash
+# 在自己的 Apple 芯片 Mac 上编译 HiDesk。
+# 工具、缓存和成品都放在 ~/HiDesk-build；另外只会用 Homebrew 补装缺少的小工具。
+# 不需要管理员密码。中断后重新运行会接着做。
+set -euo pipefail
+
+VERSION=1.5.5
+MIN_MACOS=12.3
+FLUTTER_VERSION=3.44.9
+RUST_VERSION=1.81
+VCPKG_COMMIT=9e593bb18ea69cc5095e012465dcd675a822ed0d
+
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$HOME/HiDesk-build"
+LOG="$ROOT/build.log"
+OUT="$ROOT/HiDesk-$VERSION-aarch64.dmg"
+say() { printf '\n\033[1;32m== %s\033[0m\n' "$*"; }
+die() { printf '\n\033[1;31m停止：%s\033[0m\n' "$*"; exit 1; }
+
+[ "$SRC" = "$ROOT/src" ] || die "请把源码放在 $ROOT/src 后再运行。"
+
+if [ -z "${HIDESK_LOGGING:-}" ]; then
+  # 编译期间不休眠，并保存日志。
+  export HIDESK_LOGGING=1
+  set +e
+  caffeinate -i /bin/bash "$0" "$@" 2>&1 | tee "$LOG"
+  code=${PIPESTATUS[0]}
+  if [ "$code" -ne 0 ]; then
+    printf '\n\033[1;31m编译没有完成。请告诉 Claude，日志在：%s\033[0m\n' "$LOG"
+  fi
+  exit "$code"
+fi
+
+say "1/7 检查电脑"
+date
+sw_vers
+[ "$(uname -m)" = arm64 ] || die "这台不是 Apple 芯片的 Mac。"
+XCODE=/Applications/Xcode.app/Contents/Developer
+[ -d "$XCODE" ] || die "没有找到 Xcode。"
+export DEVELOPER_DIR="$XCODE"
+xcodebuild -version || die "Xcode 还不能用，请先打开一次 Xcode，按提示完成安装。"
+xcodebuild -license check >/dev/null 2>&1 || die "请先打开一次 Xcode，同意许可协议，再重新运行。"
+xcrun --sdk macosx --show-sdk-version
+FREE_GB=$(df -g "$HOME" | awk 'NR==2 {print $4}')
+echo "硬盘可用：${FREE_GB} GB"
+if [ ! -d "$ROOT/vcpkg/installed" ] && [ "$FREE_GB" -lt 35 ]; then
+  die "硬盘可用空间不足 35 GB，请先清理。"
+fi
+BREW=/opt/homebrew/bin/brew
+[ -x "$BREW" ] || die "没有找到 Homebrew。"
+
+say "2/7 补装缺少的小工具"
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+for f in llvm pkgconf cmake ninja nasm autoconf automake libtool gnu-sed cocoapods; do
+  if "$BREW" list --formula "$f" >/dev/null 2>&1; then echo "已有 $f"; else "$BREW" install "$f"; fi
+done
+GSED="$("$BREW" --prefix gnu-sed)/libexec/gnubin"
+
+# 全部使用独立目录，不影响电脑上已有的 Rust、Flutter 设置。
+export RUSTUP_HOME="$ROOT/rustup" CARGO_HOME="$ROOT/cargo" PUB_CACHE="$ROOT/pub-cache"
+export VCPKG_ROOT="$ROOT/vcpkg" VCPKG_DEFAULT_BINARY_CACHE="$ROOT/vcpkg-cache"
+export VCPKG_DISABLE_METRICS=1 FLUTTER_SUPPRESS_ANALYTICS=true
+export FLUTTER_SWIFT_PACKAGE_MANAGER=false
+export MACOSX_DEPLOYMENT_TARGET="$MIN_MACOS"
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+export PATH="$CARGO_HOME/bin:$ROOT/flutter/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+unset VCPKG_INSTALLED_ROOT CARGO_TARGET_DIR RUSTFLAGS CFLAGS CXXFLAGS LDFLAGS CPATH LIBRARY_PATH SDKROOT || true
+mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+
+say "3/7 准备 Rust"
+if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
+  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs |
+    RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+fi
+rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt
+rustup default "$RUST_VERSION"
+
+say "4/7 准备 Flutter"
+if [ "$(cat "$ROOT/flutter/.hidesk" 2>/dev/null)" != "$FLUTTER_VERSION" ]; then
+  [ ! -e "$ROOT/flutter" ] || mv "$ROOT/flutter" "$ROOT/flutter-old-$(date +%s)"
+  curl -fL --retry 3 -o "$ROOT/flutter.zip" \
+    "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_$FLUTTER_VERSION-stable.zip"
+  unzip -q "$ROOT/flutter.zip" -d "$ROOT"
+  # https://github.com/flutter/flutter/issues/133533
+  "$GSED/sed" -i 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' \
+    "$ROOT/flutter/packages/flutter/lib/src/scheduler/binding.dart"
+  echo "$FLUTTER_VERSION" > "$ROOT/flutter/.hidesk"
+fi
+flutter --version
+
+say "5/7 编译音视频组件（很慢，只有第一次需要）"
+if [ ! -d "$VCPKG_ROOT/.git" ]; then
+  git clone --filter=blob:none https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+fi
+git -C "$VCPKG_ROOT" checkout -q "$VCPKG_COMMIT"
+[ -x "$VCPKG_ROOT/vcpkg" ] || "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+cd "$SRC"
+# 还原上次运行时的临时修改；编译缓存会保留。
+git reset -q --hard
+"$VCPKG_ROOT/vcpkg" install --triplet arm64-osx --host-triplet arm64-osx --x-install-root="$VCPKG_ROOT/installed"
+
+say "6/7 编译 HiDesk"
+PATH="$GSED:$PATH" bash .github/patches/apply_flutter_3.44_source_patches.sh
+"$GSED/sed" -i "s/MACOSX_DEPLOYMENT_TARGET=[0-9]*\.[0-9]*/MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS/" build.py
+"$GSED/sed" -i "s/platform :osx, '.*'/platform :osx, '$MIN_MACOS'/" flutter/macos/Podfile
+"$GSED/sed" -i "s/osx_minimum_system_version = \"[0-9]*\.[0-9]*\"/osx_minimum_system_version = \"$MIN_MACOS\"/" Cargo.toml
+"$GSED/sed" -i "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*\.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = $MIN_MACOS;/" flutter/macos/Runner.xcodeproj/project.pbxproj
+(cd flutter && flutter pub get --enforce-lockfile)
+python3 ./build.py --flutter --hwcodec --unix-file-copy-paste --screencapturekit
+
+say "7/7 签名并生成安装包"
+APP="$SRC/flutter/build/macos/Build/Products/Release/HiDesk.app"
+[ -x "$APP/Contents/MacOS/service" ] || die "成品不完整。"
+codesign --force --deep --sign - "$APP"
+codesign --force --sign - "$APP/Contents/MacOS/service"
+codesign --force --sign - --entitlements flutter/macos/Runner/Release.entitlements "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP"
+plutil -p "$APP/Contents/Info.plist" | grep -E 'CFBundle(Identifier|Name|Executable)'
+STAGE="$(mktemp -d)"
+ditto "$APP" "$STAGE/HiDesk.app"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname HiDesk -srcfolder "$STAGE" -format UDZO -ov "$OUT"
+shasum -a 256 "$OUT"
+date
+say "完成！安装包：$OUT"
+open -R "$OUT" || true
