@@ -37,10 +37,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          # Two images, because GitHub cancels a job that gets no Mac within about 15 minutes.
-          # The Intel build (macos-26-intel, x64-osx, no extra args) is paused until it is needed.
-          - { target: aarch64-apple-darwin, os: macos-15, extra-build-args: "--screencapturekit", arch: aarch64, vcpkg-triplet: arm64-osx }
-          - { target: aarch64-apple-darwin, os: macos-26, extra-build-args: "--screencapturekit", arch: aarch64, vcpkg-triplet: arm64-osx }
+          # Apple silicon is built on our own Mac with scripts/build-mac.sh (branch
+          # hidesk-local-build): GitHub had no arm64 Mac for us in many attempts.
+          - { target: x86_64-apple-darwin, os: macos-26-intel, extra-build-args: "", arch: x86_64, vcpkg-triplet: x64-osx }
     steps:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
