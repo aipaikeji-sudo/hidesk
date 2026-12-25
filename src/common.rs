@@ -1328,6 +1328,22 @@ pub const HIDESK_API_SERVER: &str = "https://hidesk.com.cn";
 /// must not send anything to the account server.
 pub const OPTION_HIDESK_SIGNED_IN: &str = "hidesk-signed-in";
 
+/// The access token to present to the rendezvous server when connecting to a peer.
+///
+/// HiDesk accounts are not known to our hbbs, the open source one: it neither checks tokens nor
+/// answers the key exchange that is meant to protect them, so a signed-in client would wait for
+/// that answer until it timed out. The token stays between the client and hidesk.com.cn.
+pub fn rendezvous_access_token() -> String {
+    let api = get_api_server(
+        Config::get_option("api-server"),
+        Config::get_option("custom-rendezvous-server"),
+    );
+    if is_hidesk_api(&api) {
+        return "".to_owned();
+    }
+    LocalConfig::get_option("access_token")
+}
+
 /// Whether `url` belongs to HiDesk's account server, as opposed to a self-hosted one that the
 /// user configured. HiDesk's server gets no connection records and may not change settings.
 pub fn is_hidesk_api(url: &str) -> bool {
