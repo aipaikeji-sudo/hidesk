@@ -82,7 +82,10 @@ lazy_static::lazy_static! {
     pub static ref HARD_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([
         ("disable-ab".to_owned(), "Y".to_owned()),
     ]));
-    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = Default::default();
+    // The Windows package leaves out RustDesk's printer driver.
+    pub static ref BUILTIN_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([
+        ("hide-remote-printer-settings".to_owned(), "Y".to_owned()),
+    ]));
 }
 
 #[cfg(target_os = "android")]
@@ -1219,18 +1222,38 @@ impl Config {
 
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
-            let mut id = 0u32;
-            if let Ok(Some(ma)) = mac_address::get_mac_address() {
-                for x in &ma.bytes()[2..] {
-                    id = (id << 8) | (*x as u32);
-                }
-                id &= 0x1FFFFFFF;
-                log::info!("Generated id {}", id);
-                Some(id.to_string())
-            } else {
-                None
+            // The MAC address tells apart machines cloned from one system image, which share
+            // their machine id.
+            let mac = mac_address::get_mac_address()
+                .ok()
+                .flatten()
+                .map(|ma| ma.bytes());
+            let machine = machine_uid::get().unwrap_or_default();
+            if mac.is_none() && machine.is_empty() {
+                return None;
             }
+            let id = Self::derive_id(machine.as_bytes(), &mac.unwrap_or_default());
+            log::info!("Generated id {}", id);
+            Some(id.to_string())
         }
+    }
+
+    /// HiDesk's own nine-digit id. Hashing keeps it the same after a reinstall and in every
+    /// process of this device, makes it differ from RustDesk's id, which is the MAC address
+    /// itself, and gives nothing about the hardware away. When two devices do get the same id,
+    /// the rendezvous server answers UUID_MISMATCH and `update_id` picks another one.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn derive_id(machine: &[u8], mac: &[u8]) -> u32 {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(b"HiDesk id v1");
+        hasher.update((machine.len() as u64).to_be_bytes());
+        hasher.update(machine);
+        hasher.update(mac);
+        let digest = hasher.finalize();
+        let mut head = [0u8; 8];
+        head.copy_from_slice(&digest[..8]);
+        100_000_000 + (u64::from_be_bytes(head) % 900_000_000) as u32
     }
 
     pub fn get_auto_password(length: usize) -> String {
@@ -3335,6 +3358,16 @@ mod tests {
             assert!(updated.salt.is_empty());
             assert_eq!(updated.id, "123456789");
         });
+    }
+
+    #[test]
+    fn hidesk_id_is_stable_and_device_specific() {
+        let id = Config::derive_id(b"machine", &[1, 2, 3, 4, 5, 6]);
+        assert_eq!(id, Config::derive_id(b"machine", &[1, 2, 3, 4, 5, 6]));
+        assert!((100_000_000..1_000_000_000).contains(&id));
+        // A clone of the same system image, and another system on the same network card.
+        assert_ne!(id, Config::derive_id(b"machine", &[1, 2, 3, 4, 5, 7]));
+        assert_ne!(id, Config::derive_id(b"other", &[1, 2, 3, 4, 5, 6]));
     }
 
     #[test]
