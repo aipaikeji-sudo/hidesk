@@ -43,6 +43,8 @@
 	<string>MainMenu</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Capture video from the camera for the purpose of remote camera viewing.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>HiDesk 需要访问本地网络，才能直接连接同一网络里的电脑。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record the sound from microphone for the purpose of the remote desktop.</string>
 	<key>NSPrincipalClass</key>
