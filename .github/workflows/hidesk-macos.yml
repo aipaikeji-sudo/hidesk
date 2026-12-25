@@ -48,14 +48,12 @@ jobs:
           submodules: recursive
 
       - name: Install build runtime
+        # No `brew install llvm`: Homebrew has no ready-made package for Intel Macs and would
+        # compile LLVM for hours. Xcode's own clang and libclang are enough.
         run: |
-          brew install llvm create-dmg
-          # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-          if command -v pkg-config &>/dev/null; then
-              echo "pkg-config is already installed"
-          else
-              brew install pkg-config
-          fi
+          command -v pkg-config || brew install pkgconf
+          echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
+          ls "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/libclang.dylib"
 
       - name: Install NASM
         run: |
@@ -192,9 +190,12 @@ jobs:
 
       - name: Create dmg
         run: |
-          CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
-          sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
-          create-dmg --volname "HiDesk" --icon "HiDesk.app" 200 190 --hide-extension "HiDesk.app" --window-size 800 400 --app-drop-link 600 185 "HiDesk-${VERSION}-${{ matrix.job.arch }}.dmg" ./flutter/build/macos/Build/Products/Release/HiDesk.app
+          STAGE="$(mktemp -d)"
+          ditto ./flutter/build/macos/Build/Products/Release/HiDesk.app "$STAGE/HiDesk.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname HiDesk -srcfolder "$STAGE" -format UDZO -ov "HiDesk-${VERSION}-${{ matrix.job.arch }}.dmg"
+          lipo -archs ./flutter/build/macos/Build/Products/Release/HiDesk.app/Contents/MacOS/HiDesk
+          shasum -a 256 HiDesk-*.dmg
 
       - name: Upload dmg
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
