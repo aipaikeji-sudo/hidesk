@@ -101,7 +101,7 @@ export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 export PATH="$CARGO_HOME/bin:$ROOT/tools:$BASE/flutter/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 unset VCPKG_INSTALLED_ROOT CARGO_TARGET_DIR RUSTFLAGS CFLAGS CXXFLAGS LDFLAGS CPATH LIBRARY_PATH SDKROOT || true
 mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE" "$ROOT/tools"
-# bindgen 要加载和编译进程同一种架构的 libclang，Xcode 自带的两种都有。
+# bindgen 要加载和编译进程同一种架构的 libclang，Xcode 自带的只有 Apple 芯片版。
 export LIBCLANG_PATH="$XCODE/Toolchains/XcodeDefault.xctoolchain/usr/lib"
 if [ "$TARGET" = intel ] && [ ! -x "$ROOT/tools/nasm" ]; then
   # Intel 的汇编代码需要 NASM 2.x，Homebrew 的 3.x 不兼容。
@@ -111,6 +111,17 @@ if [ "$TARGET" = intel ] && [ ! -x "$ROOT/tools/nasm" ]; then
   chmod +x "$ROOT/tools/nasm"
 fi
 [ "$TARGET" != intel ] || nasm --version
+if [ "$TARGET" = intel ]; then
+  LIBCLANG_DIR="$ROOT/tools/libclang"
+  if [ ! -f "$LIBCLANG_DIR/libclang.dylib" ]; then
+    curl -fL --retry 3 -o "$ROOT/tools/libclang.zip" https://files.pythonhosted.org/packages/e2/e5/fc61bbded91a8830ccce94c5294ecd6e88e496cc85f6704bf350c0634b70/libclang-18.1.1-py2.py3-none-macosx_10_9_x86_64.whl
+    echo "6f14c3f194704e5d09769108f03185fce7acaf1d1ae4bbb2f30a72c2400cb7c5  $ROOT/tools/libclang.zip" | shasum -a 256 -c - || die "libclang 下载不完整。"
+    mkdir -p "$LIBCLANG_DIR"
+    unzip -oqj "$ROOT/tools/libclang.zip" '*/libclang.dylib' -d "$LIBCLANG_DIR"
+  fi
+  lipo "$LIBCLANG_DIR/libclang.dylib" -verify_arch x86_64 || die "libclang 架构不对。"
+  export LIBCLANG_PATH="$LIBCLANG_DIR"
+fi
 
 say "3/7 准备 Rust"
 if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
