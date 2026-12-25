@@ -118,7 +118,8 @@ if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
     RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --no-modify-path --profile minimal --default-host "$RUST_HOST" --default-toolchain none
 fi
 rustup toolchain install "$RUST_VERSION-$RUST_HOST" --profile minimal --component rustfmt --force-non-host
-rustup default "$RUST_VERSION-$RUST_HOST"
+# 用环境变量指定，不用 `rustup default`：它不接受和电脑芯片不同的工具链。
+export RUSTUP_TOOLCHAIN="$RUST_VERSION-$RUST_HOST"
 rustc -vV
 
 say "4/7 准备 Flutter"
