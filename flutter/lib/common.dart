@@ -3217,6 +3217,17 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
 }
 
 typedef WhetherUseRemoteBlock = Future<bool> Function();
+DateTime? _lastRemoteBlockTip;
+
+void _showRemoteBlockTip() {
+  const duration = Duration(seconds: 4);
+  final now = DateTime.now();
+  final last = _lastRemoteBlockTip;
+  if (last != null && now.difference(last) < duration) return;
+  _lastRemoteBlockTip = now;
+  showToast(translate('hidesk_remote_block_tip'), timeout: duration);
+}
+
 Widget buildRemoteBlock(
     {required Widget child,
     required RxBool block,
@@ -3234,9 +3245,11 @@ Widget buildRemoteBlock(
           if (mask)
             Offstage(
                 offstage: !block.value,
-                child: Container(
-                  color: Colors.black.withOpacity(0.5),
-                )),
+                child: GestureDetector(
+                    onTap: _showRemoteBlockTip,
+                    child: Container(
+                      color: Colors.black.withOpacity(0.5),
+                    ))),
         ]),
       ));
 }

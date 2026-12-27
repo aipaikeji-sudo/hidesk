@@ -7,7 +7,7 @@ name: HiDesk macOS
 on:
   workflow_dispatch:
   push:
-    branches: [hidesk]
+    branches: [hidesk, hidesk-1.5.6]
     paths-ignore: ["**.md"]
 
 permissions:

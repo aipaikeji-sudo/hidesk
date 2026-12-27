@@ -457,6 +457,7 @@ pub struct Connection<'a> {
     from_switch: bool,
     voice_call_request_timestamp: Option<NonZeroI64>,
     voice_calling: bool,
+    remote_mic: bool,
     options_in_login: Option<OptionMessage>,
     #[cfg(not(any(target_os = "ios")))]
     pressed_modifiers: HashSet<rdev::Key>,
@@ -689,6 +690,7 @@ impl Connection<'_> {
             audio_sender: None,
             voice_call_request_timestamp: None,
             voice_calling: false,
+            remote_mic: false,
             options_in_login: None,
             #[cfg(not(any(target_os = "ios")))]
             pressed_modifiers: Default::default(),
@@ -4139,10 +4141,18 @@ impl Connection<'_> {
                         _ => {}
                     },
                     Some(misc::Union::AudioFormat(format)) => {
-                        if !self.disable_audio {
+                        if !self.disable_audio || self.remote_mic {
                             // Drop the audio sender previously.
                             drop(std::mem::replace(&mut self.audio_sender, None));
-                            self.audio_sender = Some(start_audio_thread());
+                            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                            let sender = if self.remote_mic {
+                                crate::client::start_remote_mic_thread()
+                            } else {
+                                start_audio_thread()
+                            };
+                            #[cfg(any(target_os = "android", target_os = "ios"))]
+                            let sender = start_audio_thread();
+                            self.audio_sender = Some(sender);
                             self.audio_sender
                                 .as_ref()
                                 .map(|a| allow_err!(a.send(MediaData::AudioFormat(format))));
@@ -4240,7 +4250,7 @@ impl Connection<'_> {
                     _ => {}
                 },
                 Some(message::Union::AudioFrame(frame)) => {
-                    if !self.disable_audio {
+                    if !self.disable_audio || self.remote_mic {
                         if let Some(sender) = &self.audio_sender {
                             allow_err!(sender.send(MediaData::AudioFrame(Box::new(frame))));
                         } else {
@@ -4256,8 +4266,18 @@ impl Connection<'_> {
                             NonZeroI64::new(request.req_timestamp)
                                 .unwrap_or(NonZeroI64::new(get_time()).unwrap()),
                         );
-                        // Notify the connection manager.
-                        self.send_to_cm(Data::VoiceCallIncoming);
+                        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                        let use_remote_mic = !self.is_authed_view_camera_conn()
+                            && self.peer_keyboard_enabled()
+                            && crate::remote_mic::is_ready();
+                        #[cfg(any(target_os = "android", target_os = "ios"))]
+                        let use_remote_mic = false;
+                        if use_remote_mic {
+                            self.start_remote_mic().await;
+                        } else {
+                            // Notify the connection manager.
+                            self.send_to_cm(Data::VoiceCallIncoming);
+                        }
                     } else {
                         self.close_voice_call().await;
                     }
@@ -5077,7 +5097,23 @@ impl Connection<'_> {
         }
     }
 
+    // The owner has allowed this in Settings, so there is no prompt to accept, but the
+    // connection window still shows an active call that can be stopped there.
+    async fn start_remote_mic(&mut self) {
+        let Some(ts) = self.voice_call_request_timestamp.take() else {
+            return;
+        };
+        log::info!("Remote microphone started, conn: {}", self.inner.id());
+        self.remote_mic = true;
+        self.voice_calling = true;
+        self.send_to_cm(Data::StartVoiceCall);
+        self.send(new_voice_call_response(ts.get(), true)).await;
+    }
+
     pub async fn close_voice_call(&mut self) {
+        if std::mem::take(&mut self.remote_mic) {
+            self.audio_sender = None;
+        }
         crate::audio_service::set_voice_call_input_device(None, true);
         // Notify the connection manager that the voice call has been closed.
         self.send_to_cm(Data::CloseVoiceCall("".to_owned()));

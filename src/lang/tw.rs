@@ -841,5 +841,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("hidesk_send_code", "取得驗證碼"),
         ("hidesk_email_invalid", "請輸入正確的電子郵件地址"),
         ("hidesk_agree_required", "請先閱讀並勾選同意使用條款和隱私權政策"),
+        ("hidesk_allow_remote_mic", "允許遠端使用麥克風（需安裝 BlackHole 2ch）"),
+        ("hidesk_remote_block_tip", "遠端控制時，HiDesk 設定已鎖定\n為防止他人修改密碼和權限，請直接在這台電腦上操作。"),
     ].iter().cloned().collect();
 }
