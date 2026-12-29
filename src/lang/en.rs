@@ -308,5 +308,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("hidesk_remote_block_tip", "HiDesk settings are locked during remote control\nTo protect passwords and permissions, change them directly on this computer."),
         ("hidesk_this_device", " (this device)"),
         ("hidesk_phone_view_only_tip", "The phone has not allowed control yet, so you can only watch\nIn HiDesk on the phone, open Share screen and turn on Input Control."),
+        ("hidesk_use_my_mic", "Use my microphone"),
+        ("hidesk_mic_on", "Microphone is on"),
+        ("hidesk_stop_mic", "Stop using the microphone"),
+        ("hidesk_mic_waiting_tip", "Waiting for the other side to accept\nA Mac connects automatically once it allows the remote microphone."),
     ].iter().cloned().collect();
 }

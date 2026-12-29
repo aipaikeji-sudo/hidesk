@@ -7,7 +7,7 @@
 # 不需要管理员密码。中断后重新运行会接着做。
 set -euo pipefail
 
-VERSION=1.5.6
+VERSION=1.5.7
 FLUTTER_VERSION=3.44.9
 RUST_VERSION=1.81
 VCPKG_COMMIT=9e593bb18ea69cc5095e012465dcd675a822ed0d

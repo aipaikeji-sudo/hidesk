@@ -2839,24 +2839,9 @@ class _ChatMenuState extends State<_ChatMenu> {
   // Using in StatelessWidget got `Looking up a deactivated widget's ancestor is unsafe`.
   final chatButtonKey = GlobalKey();
 
+  // HiDesk: voice calls have their own microphone button, see _VoiceCallMenu.
   @override
   Widget build(BuildContext context) {
-    if (isWeb ||
-        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
-      return buildTextChatButton();
-    } else {
-      return _IconSubmenuButton(
-          tooltip: 'Chat',
-          key: chatButtonKey,
-          svg: 'assets/chat.svg',
-          ffi: widget.ffi,
-          color: _ToolbarTheme.blueColor,
-          hoverColor: _ToolbarTheme.hoverBlueColor,
-          menuChildrenGetter: (_) => [textChat(), voiceCall()]);
-    }
-  }
-
-  buildTextChatButton() {
     return _IconMenuButton(
       assetName: 'assets/message_24dp_5F6368.svg',
       tooltip: 'Text chat',
@@ -2865,13 +2850,6 @@ class _ChatMenuState extends State<_ChatMenu> {
       color: _ToolbarTheme.blueColor,
       hoverColor: _ToolbarTheme.hoverBlueColor,
     );
-  }
-
-  textChat() {
-    return MenuButton(
-        child: Text(translate('Text chat')),
-        ffi: widget.ffi,
-        onPressed: _textChatOnPressed);
   }
 
   _textChatOnPressed() {
@@ -2885,15 +2863,6 @@ class _ChatMenuState extends State<_ChatMenu> {
     widget.ffi.chatModel
         .changeCurrentKey(MessageKey(widget.ffi.id, ChatModel.clientModeID));
     widget.ffi.chatModel.toggleChatOverlay(chatInitPos: initPos);
-  }
-
-  voiceCall() {
-    return MenuButton(
-      child: Text(translate('Voice call')),
-      ffi: widget.ffi,
-      onPressed: () =>
-          bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
-    );
   }
 }
 
@@ -2938,7 +2907,7 @@ class _VoiceCallMenu extends StatelessWidget {
         audioInput,
         Divider(),
         MenuButton(
-          child: Text(translate('Stop voice call')),
+          child: Text(translate('hidesk_stop_mic')),
           onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
           ffi: ffi,
         ),
@@ -2952,17 +2921,43 @@ class _VoiceCallMenu extends StatelessWidget {
             return buildCallWaiting(context);
           case VoiceCallStatus.connected:
             return _IconSubmenuButton(
-              tooltip: 'Voice call',
-              svg: 'assets/voice_call.svg',
-              color: _ToolbarTheme.blueColor,
-              hoverColor: _ToolbarTheme.hoverBlueColor,
+              tooltip: 'hidesk_mic_on',
+              svg: 'assets/mic.svg',
+              color: _micOnColor,
+              hoverColor: _micOnHoverColor,
               menuChildrenGetter: menuChildrenGetter,
               ffi: ffi,
             );
           default:
-            return Offstage();
+            return buildUseMic();
         }
       },
+    );
+  }
+
+  static const _micOnColor = Color(0xFF1E8E3E);
+  static const _micOnHoverColor = Color(0xFF166B2E);
+
+  Widget buildUseMic() {
+    if (bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
+      return const Offstage();
+    }
+    return _IconMenuButton(
+      assetName: 'assets/mic.svg',
+      tooltip: 'hidesk_use_my_mic',
+      onPressed: () {
+        bind.sessionRequestVoiceCall(sessionId: ffi.sessionId);
+        // Without the remote microphone option, someone has to accept on the other side.
+        Timer(const Duration(seconds: 4), () {
+          if (ffi.chatModel.voiceCallStatus.value ==
+              VoiceCallStatus.waitingForResponse) {
+            showToast(translate('hidesk_mic_waiting_tip'),
+                timeout: const Duration(seconds: 6));
+          }
+        });
+      },
+      color: _ToolbarTheme.blueColor,
+      hoverColor: _ToolbarTheme.hoverBlueColor,
     );
   }
 
