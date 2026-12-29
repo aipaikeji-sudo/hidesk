@@ -1615,7 +1615,8 @@ String translate(String name) {
 // sciter: Does not have the function, but it should be kept the same.
 bool option2bool(String option, String value) {
   bool res;
-  if (option.startsWith("enable-")) {
+  if (option.startsWith("enable-") ||
+      option == kOptionAllowRemoteConfigModification) {
     res = value != "N";
   } else if (option.startsWith("allow-") ||
       option == kOptionStopService ||
@@ -1636,6 +1637,9 @@ String bool2option(String option, bool b) {
       option != kOptionEnableIpv6Punch &&
       option != kOptionEnableWebrtc) {
     res = b ? defaultOptionYes : 'N';
+  } else if (option == kOptionAllowRemoteConfigModification) {
+    // Allowed by default, so turning it off must be stored explicitly.
+    res = b ? 'Y' : 'N';
   } else if (option.startsWith('allow-') ||
       option == kOptionStopService ||
       option == kOptionDirectServer ||
@@ -3219,7 +3223,7 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
 typedef WhetherUseRemoteBlock = Future<bool> Function();
 DateTime? _lastRemoteBlockTip;
 
-void _showRemoteBlockTip() {
+void showRemoteBlockTip() {
   const duration = Duration(seconds: 4);
   final now = DateTime.now();
   final last = _lastRemoteBlockTip;
@@ -3246,7 +3250,7 @@ Widget buildRemoteBlock(
             Offstage(
                 offstage: !block.value,
                 child: GestureDetector(
-                    onTap: _showRemoteBlockTip,
+                    onTap: showRemoteBlockTip,
                     child: Container(
                       color: Colors.black.withOpacity(0.5),
                     ))),

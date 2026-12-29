@@ -266,8 +266,11 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
           ),
         ),
         if (videoConnBlock)
-          Container(
-            color: Colors.black.withOpacity(0.5),
+          GestureDetector(
+            onTap: showRemoteBlockTip,
+            child: Container(
+              color: Colors.black.withOpacity(0.5),
+            ),
           )
       ]);
     });
