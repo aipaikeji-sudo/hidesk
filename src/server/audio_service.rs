@@ -434,11 +434,11 @@ mod cpal_impl {
 
     fn get_audio_input(audio_input: &str) -> ResultType<(Device, SupportedStreamConfig)> {
         let mut device = None;
-        #[cfg(feature = "screencapturekit")]
-        if !audio_input.is_empty() && is_screen_capture_kit_available() {
-            for d in HOST_SCREEN_CAPTURE_KIT
-                .as_ref()?
-                .devices()
+        // Look at the microphones first: listing ScreenCaptureKit devices needs the screen
+        // recording permission, which a voice call should not depend on.
+        if !audio_input.is_empty() {
+            for d in HOST
+                .input_devices()
                 .with_context(|| "Failed to get audio devices")?
             {
                 if d.name().unwrap_or("".to_owned()) == audio_input {
@@ -447,9 +447,11 @@ mod cpal_impl {
                 }
             }
         }
-        if device.is_none() && !audio_input.is_empty() {
-            for d in HOST
-                .input_devices()
+        #[cfg(feature = "screencapturekit")]
+        if device.is_none() && !audio_input.is_empty() && is_screen_capture_kit_available() {
+            for d in HOST_SCREEN_CAPTURE_KIT
+                .as_ref()?
+                .devices()
                 .with_context(|| "Failed to get audio devices")?
             {
                 if d.name().unwrap_or("".to_owned()) == audio_input {

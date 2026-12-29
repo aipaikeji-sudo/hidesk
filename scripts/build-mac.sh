@@ -189,10 +189,9 @@ ditto "$APP" "$STAGE/HiDesk.app"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname HiDesk -srcfolder "$STAGE" -format UDZO -ov "$OUT"
 shasum -a 256 "$OUT"
-# 收起编译原件，避免"应用程序"搜索里出现两个 HiDesk。
+# 删掉编译原件：只改名的话，程序坞图标仍会打开它，而不是"应用程序"里的 HiDesk。
 touch "$ROOT/.metadata_never_index"
-rm -rf "$APP.built"
-mv "$APP" "$APP.built"
+rm -rf "$APP" "$APP.built"
 date
 say "完成！安装包：$OUT"
 open -R "$OUT" || true
