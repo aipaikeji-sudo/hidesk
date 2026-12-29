@@ -26,16 +26,6 @@ final peerCardUiType = PeerUiType.grid.obs;
 
 bool? hideUsernameOnCard;
 
-// This device's own id, to mark it in the lists of the user's devices.
-final _myId = ''.obs;
-
-String _peerTitle(Peer peer) {
-  final title = peer.alias.isEmpty ? formatID(peer.id) : peer.alias;
-  return _myId.value.isNotEmpty && peer.id == _myId.value
-      ? '$title${translate('hidesk_this_device')}'
-      : title;
-}
-
 class _PeerCard extends StatefulWidget {
   final Peer peer;
   final PeerTabIndex tab;
@@ -61,16 +51,6 @@ class _PeerCardState extends State<_PeerCard>
   final double _cardRadius = 16;
   final double _tileRadius = 5;
   final double _borderWidth = 2;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_myId.value.isEmpty) _loadMyId();
-  }
-
-  static Future<void> _loadMyId() async {
-    _myId.value = await bind.mainGetMyId();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -208,11 +188,11 @@ class _PeerCardState extends State<_PeerCard>
                       Row(children: [
                         getOnline(isPortrait ? 4 : 8, peer.online),
                         Expanded(
-                            child: Obx(() => Text(
-                                  _peerTitle(peer),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ))),
+                            child: Text(
+                          peer.alias.isEmpty ? formatID(peer.id) : peer.alias,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        )),
                       ]).marginOnly(top: isPortrait ? 0 : 2),
                       Row(
                         children: [
@@ -390,11 +370,11 @@ class _PeerCardState extends State<_PeerCard>
                           child: Row(children: [
                         getOnline(8, peer.online),
                         Expanded(
-                            child: Obx(() => Text(
-                                  _peerTitle(peer),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ))),
+                            child: Text(
+                          peer.alias.isEmpty ? formatID(peer.id) : peer.alias,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        )),
                       ]).paddingSymmetric(vertical: 8)),
                       checkBoxOrActionMoreLandscape(peer, isTile: false),
                     ],

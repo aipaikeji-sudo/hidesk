@@ -76,6 +76,9 @@ class GroupModel {
     if (!await _getPeers(tmpPeers)) {
       return;
     }
+    // HiDesk: this list is for connecting, so leave this device itself out.
+    final myId = await bind.mainGetMyId();
+    tmpPeers.removeWhere((e) => e.id == myId);
     deviceGroups.value = tmpDeviceGroups;
     // me first
     var index = tmpUsers
