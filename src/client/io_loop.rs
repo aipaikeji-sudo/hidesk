@@ -2579,7 +2579,12 @@ impl<T: InvokeUiSession> Remote<T> {
                             if response.accepted {
                                 // The peer accepted the voice call.
                                 self.handler.on_voice_call_started();
-                                self.stop_voice_call_sender = self.start_voice_call();
+                                // Asking again during a call must not start a second recorder: the
+                                // first one resets the input device on exit, and the new one would
+                                // then send the system sound instead of the microphone.
+                                if self.stop_voice_call_sender.is_none() {
+                                    self.stop_voice_call_sender = self.start_voice_call();
+                                }
                             } else {
                                 // The peer refused the voice call.
                                 self.handler.on_voice_call_closed("");
