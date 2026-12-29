@@ -843,5 +843,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("hidesk_agree_required", "请先阅读并勾选同意使用条款和隐私政策"),
         ("hidesk_allow_remote_mic", "允许远程使用麦克风（需安装 BlackHole 2ch）"),
         ("hidesk_remote_block_tip", "远程控制时，HiDesk 设置已锁定\n为防止他人修改密码和权限，请直接在这台电脑上操作。"),
+        ("hidesk_this_device", "（本机）"),
+        ("hidesk_phone_view_only_tip", "对方手机还没有允许控制，现在只能看\n请在手机的 HiDesk 里点“共享屏幕”，打开“输入控制”。"),
     ].iter().cloned().collect();
 }

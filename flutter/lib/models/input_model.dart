@@ -1446,9 +1446,27 @@ class InputModel {
         msg: json.encode(modify({'type': type, 'buttons': button.value})));
   }
 
+  DateTime? _lastPhoneViewOnlyTip;
+
+  /// A phone lets others watch before its owner turns on input control; say so instead of
+  /// silently ignoring the click.
+  void _showPhoneViewOnlyTip() {
+    if (keyboardPerm || isViewOnly || isViewCamera) return;
+    if (parent.target?.ffiModel.isPeerAndroid != true) return;
+    const duration = Duration(seconds: 4);
+    final now = DateTime.now();
+    final last = _lastPhoneViewOnlyTip;
+    if (last != null && now.difference(last) < duration) return;
+    _lastPhoneViewOnlyTip = now;
+    showToast(translate('hidesk_phone_view_only_tip'), timeout: duration);
+  }
+
   /// Send mouse press event.
   Future<void> sendMouse(String type, MouseButtons button) async {
-    if (!keyboardPerm) return;
+    if (!keyboardPerm) {
+      if (type == 'down') _showPhoneViewOnlyTip();
+      return;
+    }
     if (isViewCamera) return;
     await _sendMouseUnchecked(type, button);
   }
@@ -1836,6 +1854,7 @@ class InputModel {
     _windowRect = null;
     if (isViewOnly && !showMyCursor) return;
     if (isViewCamera) return;
+    _showPhoneViewOnlyTip();
 
     // Track mouse down events for duplicate detection on iOS.
     final nowMs = DateTime.now().millisecondsSinceEpoch;

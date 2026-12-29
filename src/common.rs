@@ -993,6 +993,11 @@ pub fn get_sysinfo() -> serde_json::Value {
     {
         os = format!("{os} - {}", system.os_version().unwrap_or_default());
     }
+    // The account's device list tells systems apart by this prefix.
+    #[cfg(target_os = "android")]
+    {
+        os = format!("android / {}", system.os_version().unwrap_or_default());
+    }
     let hostname = hostname(); // sys.hostname() return localhost on android in my test
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let out;

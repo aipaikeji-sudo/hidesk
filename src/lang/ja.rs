@@ -843,5 +843,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("hidesk_agree_required", "利用規約とプライバシーポリシーに同意してください"),
         ("hidesk_allow_remote_mic", "リモート側のマイク使用を許可（BlackHole 2ch が必要）"),
         ("hidesk_remote_block_tip", "リモート操作中は HiDesk の設定がロックされます\nパスワードや権限の変更を防ぐため、このパソコンで直接操作してください。"),
+        ("hidesk_this_device", "（この端末）"),
+        ("hidesk_phone_view_only_tip", "相手のスマートフォンで操作が許可されていないため、今は表示のみです\nスマートフォンの HiDesk で「画面を共有」を開き、「入力操作」をオンにしてください。"),
     ].iter().cloned().collect();
 }
